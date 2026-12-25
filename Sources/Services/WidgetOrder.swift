@@ -5,6 +5,7 @@ import Foundation
 /// persisted, so renaming a case would reset the user's saved order.
 enum WidgetID: String, CaseIterable, Identifiable, Codable {
     case player
+    case prayer
     case calendar
     case memory
     case battery
@@ -16,6 +17,7 @@ enum WidgetID: String, CaseIterable, Identifiable, Codable {
     var title: String {
         switch self {
         case .player: return "Music"
+        case .prayer: return "Prayer"
         case .calendar: return "Calendar"
         case .memory: return "Memory"
         case .battery: return "Battery"
@@ -27,6 +29,7 @@ enum WidgetID: String, CaseIterable, Identifiable, Codable {
     var symbol: String {
         switch self {
         case .player: return "music.note"
+        case .prayer: return "moon.stars.fill"
         case .calendar: return "calendar"
         case .memory: return "memorychip"
         case .battery: return "battery.75percent"
@@ -35,7 +38,7 @@ enum WidgetID: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    static let defaultOrder: [WidgetID] = [.player, .calendar, .memory, .battery, .brightness, .mirror]
+    static let defaultOrder: [WidgetID] = [.player, .prayer, .calendar, .memory, .battery, .brightness, .mirror]
 }
 
 /// Remembers the left-to-right order of the home widgets and which are hidden.

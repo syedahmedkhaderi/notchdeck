@@ -9,13 +9,31 @@ struct SystemWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetHeading(title: "Battery", symbol: symbol)
-
-            Text(StatsModel.percent(battery.level))
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(battery.level <= 0.15 && !battery.onAC ? Theme.warning : Theme.textPrimary)
-                .monospacedDigit()
-                .padding(.top, 1)
+            HStack(spacing: 6) {
+                HStack(spacing: 1) {
+                    GeometryReader { geo in
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(chargeColor.gradient)
+                            .frame(width: geo.size.width * max(0, min(1, battery.level)))
+                    }
+                    .padding(2.5)
+                    .frame(width: 34, height: 21)
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(.white.opacity(0.45), lineWidth: 1))
+                    .overlay {
+                        if battery.isCharging {
+                            Image(systemName: "bolt.fill").font(.system(size: 13)).shadow(radius: 2)
+                        }
+                    }
+                    Capsule().fill(.white.opacity(0.45)).frame(width: 2, height: 8)
+                }
+                Text(StatsModel.percent(battery.level))
+                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(height: 26)
+            .accessibilityLabel("Battery")
+            .accessibilityValue(StatsModel.percent(battery.level))
 
             Text(status)
                 .font(.system(size: 9.5, weight: .semibold))
@@ -23,26 +41,21 @@ struct SystemWidget: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
 
-            VStack(spacing: 1) {
-                keyValue("Time", battery.minutesRemaining.map(StatsModel.durationString) ?? "–")
-                keyValue("Health", battery.health.map { "\($0)%" } ?? "–")
-                keyValue("Cycles", battery.cycles.map(String.init) ?? "–")
-                keyValue("Temp", battery.temperature.map { String(format: "%.1f°", $0) } ?? "–")
-                keyValue("Power", battery.power.map { String(format: "%.1f W", $0) } ?? "–")
+            VStack(spacing: 2) {
+                keyValue("Time", "clock", battery.minutesRemaining.map(StatsModel.durationString) ?? "–")
+                keyValue("Health", "heart.fill", battery.health.map { "\($0)%" } ?? "–")
+                keyValue("Cycles", "arrow.triangle.2.circlepath", battery.cycles.map(String.init) ?? "–")
+                keyValue("Temp", "thermometer.medium", battery.temperature.map { String(format: "%.1f°", $0) } ?? "–")
+                keyValue("Power", "bolt.fill", battery.power.map { String(format: "%.1f W", $0) } ?? "–")
             }
-            .padding(.top, 5)
+            .padding(.top, 8)
         }
     }
 
-    private var symbol: String {
-        if battery.isCharging { return "battery.100percent.bolt" }
-        switch battery.level {
-        case ..<0.13: return "battery.0percent"
-        case ..<0.38: return "battery.25percent"
-        case ..<0.63: return "battery.50percent"
-        case ..<0.88: return "battery.75percent"
-        default: return "battery.100percent"
-        }
+    private var chargeColor: Color {
+        if battery.onAC { return accent }
+        if battery.level <= 0.15 { return Theme.warning }
+        return battery.level <= 0.30 ? .orange : accent
     }
 
     private var status: String {
@@ -50,8 +63,12 @@ struct SystemWidget: View {
         return battery.statusText
     }
 
-    private func keyValue(_ label: String, _ value: String) -> some View {
+    private func keyValue(_ label: String, _ icon: String, _ value: String) -> some View {
         HStack(spacing: 3) {
+            Image(systemName: icon)
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 12)
             Text(label).foregroundStyle(Theme.textSecondary)
             Spacer(minLength: 1)
             Text(value).foregroundStyle(Theme.textPrimary).monospacedDigit()

@@ -14,7 +14,7 @@ struct NowPlayingWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: 9) {
                 artwork
                 trackInfo
                 if let liked = now.liked {
@@ -34,7 +34,7 @@ struct NowPlayingWidget: View {
             transport
                 .padding(.top, 6)
         }
-        .padding(.horizontal, Theme.gutter + 2)
+        .padding(.horizontal, Theme.gutter + 4)
         .padding(.top, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -50,9 +50,15 @@ struct NowPlayingWidget: View {
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fill)
                 } else {
+                    LinearGradient(colors: [tint.opacity(0.4), tint.opacity(0.03)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    ForEach([48, 40, 32], id: \.self) { diameter in
+                        Circle().stroke(.white.opacity(0.14), lineWidth: 1)
+                            .frame(width: CGFloat(diameter), height: CGFloat(diameter))
+                    }
                     Image(systemName: "music.note")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(Theme.textTertiary)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(tint)
                 }
             }
             .frame(width: 58, height: 58)
@@ -73,13 +79,18 @@ struct NowPlayingWidget: View {
     private var trackText: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: now.source.isSystem || now.source == .spotify ? "waveform" : "play.rectangle.fill")
+                Image(systemName: now.source.isSystem ? "speaker.wave.2.fill" : "music.note")
                     .font(.system(size: 8, weight: .semibold))
                 Text(now.hasTrack ? now.sourceName.uppercased() : "NOW PLAYING")
                     .font(.system(size: 8.5, weight: .semibold))
                     .tracking(0.5)
-                if now.isPlaying {
-                    Circle().fill(tint).frame(width: 4, height: 4).padding(.leading, 2)
+                if now.hasTrack {
+                    Spacer(minLength: 2)
+                    Image(systemName: now.isPlaying ? "waveform" : "pause.fill")
+                        .symbolEffect(.variableColor.iterative, isActive: now.isPlaying)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .accessibilityLabel(now.isPlaying ? "Playing" : "Paused")
                 }
             }
             .foregroundStyle(Theme.textTertiary)
@@ -106,7 +117,7 @@ struct NowPlayingWidget: View {
                     .foregroundStyle(.black)
                     .offset(x: now.isPlaying ? 0 : 1)
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(Theme.textPrimary))
+                    .background(Circle().fill(tint.gradient))
                     .contentShape(Circle())
             }
             .buttonStyle(PressStyle())
@@ -159,10 +170,14 @@ private struct ScrubberView: View {
                 .frame(width: 30, alignment: .leading)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.trackBackground)
+                    Capsule().fill(Theme.trackBackground).frame(height: 4)
                     Capsule()
-                        .fill(tint)
-                        .frame(width: max(0, geo.size.width * progress))
+                        .fill(tint.gradient)
+                        .frame(width: max(0, geo.size.width * progress), height: 4)
+                    if now.duration > 0 {
+                        Circle().fill(.white).frame(width: 7, height: 7)
+                            .offset(x: (geo.size.width - 7) * progress)
+                    }
                 }
             }
             .frame(height: 4)

@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var order: WidgetOrder
     @ObservedObject var prefs: Preferences
+    @ObservedObject private var updater = AppUpdater.shared
     var onDone: () -> Void
     @Environment(\.deckAccent) private var accent
 
@@ -16,8 +17,32 @@ struct SettingsView: View {
                 .padding(.trailing, 18)
             Rectangle().fill(Theme.divider).frame(width: 1).padding(.vertical, 4)
             appearanceSection
-                .frame(width: 240, alignment: .leading)
+                .frame(width: 212, alignment: .leading)
                 .padding(.horizontal, 18)
+            Rectangle().fill(Theme.divider).frame(width: 1).padding(.vertical, 4)
+            VStack(alignment: .leading, spacing: 9) {
+                sectionLabel("NotchDeck " + updater.version)
+                Button(action: updater.perform) {
+                    Label(updater.status, systemImage: "arrow.down.circle.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .foregroundStyle(accent)
+                        .background(accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+                .disabled(updater.busy)
+                .help(updater.detail)
+                Text(updater.detail)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Link("GitHub Releases ↗", destination: URL(string: ReleaseInstaller.releases)!)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(accent)
+            }
+            .frame(width: 165, alignment: .leading)
+            .padding(.horizontal, 16)
+            .onAppear { updater.checkIfNeeded() }
             Spacer(minLength: 0)
         }
         .padding(.top, 6)

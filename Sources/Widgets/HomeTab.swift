@@ -12,6 +12,13 @@ struct HomeTab: View {
     let prefs: Preferences
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            columns.fixedSize(horizontal: true, vertical: false)
+            ScrollView(.horizontal) { columns }
+        }
+    }
+
+    private var columns: some View {
         HStack(spacing: 0) {
             ForEach(Array(order.visible.enumerated()), id: \.element) { index, id in
                 if index > 0 {
@@ -31,6 +38,7 @@ struct HomeTab: View {
     private func widget(_ id: WidgetID) -> some View {
         switch id {
         case .player: NowPlayingWidget(media: media, prefs: prefs)
+        case .prayer: PrayerWidget(prefs: prefs)
         case .calendar: CalendarWidget(calendar: calendar).standardPadding()
         case .memory: MemoryWidget(stats: stats).standardPadding()
         case .battery: SystemWidget(stats: stats).standardPadding()

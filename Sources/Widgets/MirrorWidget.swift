@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Camera mirror: a tile that turns into a mirrored preview when tapped.
 struct MirrorWidget: View {
+    @Environment(\.deckAccent) private var accent
     @ObservedObject var camera: CameraService
 
     var body: some View {
@@ -9,7 +10,7 @@ struct MirrorWidget: View {
             if camera.isShowing { preview } else { startButton }
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 8)
         .padding(.top, 4)
         .padding(.bottom, 14)
     }
@@ -47,16 +48,23 @@ struct MirrorWidget: View {
 
     private var startButton: some View {
         Button(action: camera.start) {
-            VStack(spacing: 8) {
-                Image(systemName: camera.denied ? "video.slash.fill" : "person.crop.square")
-                    .font(.system(size: 22, weight: .light))
-                    .foregroundStyle(Theme.textSecondary)
+            VStack(spacing: 9) {
+                ZStack {
+                    Image(systemName: "viewfinder")
+                        .font(.system(size: 41, weight: .light))
+                        .foregroundStyle(camera.denied ? Theme.textSecondary : accent)
+                    Image(systemName: camera.denied ? "video.slash.fill" : "person.fill")
+                        .font(.system(size: 21))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
                 Text(camera.denied ? "No access" : "Mirror")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.fill)
+            .background(RadialGradient(colors: [accent.opacity(0.18), Theme.fill],
+                                       center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0, endRadius: 88))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.divider))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())

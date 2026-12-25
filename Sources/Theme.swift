@@ -20,17 +20,18 @@ enum Theme {
     /// Outward flare where the open panel meets the menu bar.
     static let earRadius: CGFloat = 12
     static let windowMargin: CGFloat = 24
-    static let settingsWidth: CGFloat = 780
-    static let gutter: CGFloat = 16
+    static let settingsWidth: CGFloat = 1050
+    static let gutter: CGFloat = 10
 
     static func width(for id: WidgetID) -> CGFloat {
         switch id {
-        case .player: return 290
-        case .calendar: return 176
-        case .memory: return 180
-        case .battery: return 140
-        case .brightness: return 76
-        case .mirror: return 196
+        case .player: return 258
+        case .prayer: return 248
+        case .calendar: return 144
+        case .memory: return 158
+        case .battery: return 116
+        case .brightness: return 64
+        case .mirror: return 132
         }
     }
 

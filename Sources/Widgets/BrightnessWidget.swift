@@ -13,17 +13,19 @@ struct BrightnessWidget: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: "sun.max.fill")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Theme.textTertiary)
+            Image(systemName: "display")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
                 .help("Display brightness")
 
             if external.isEmpty {
                 Spacer(minLength: 0)
-                Image(systemName: "display")
-                    .font(.system(size: 16, weight: .light))
-                    .foregroundStyle(Theme.textTertiary)
-                    .help("No external monitor")
+                VStack(spacing: 6) {
+                    Image(systemName: "cable.connector.slash").font(.system(size: 18))
+                    Text("No display").font(.system(size: 9, weight: .medium))
+                }
+                .foregroundStyle(Theme.textSecondary)
+                .help("No external monitor")
                 Spacer(minLength: 0)
             } else {
                 HStack(spacing: 8) {
@@ -43,13 +45,13 @@ struct BrightnessWidget: View {
                 enabled: display.controllable,
                 fill: NSColor(accent)
             ) { brightness.setLevel($0, for: display) }
-            .frame(width: 22)
+            .frame(width: external.count == 1 ? 32 : 24)
             .frame(maxHeight: .infinity)
             .help(display.controllable
                   ? "\(display.name) — drag or scroll"
                   : "\(display.name) does not answer DDC")
 
-            Text(display.level.map { "\(Int(($0 * 100).rounded()))" } ?? "—")
+            Text(display.level.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(display.controllable ? Theme.textPrimary : Theme.textTertiary)
                 .monospacedDigit()
@@ -86,7 +88,7 @@ struct SliderView: NSViewRepresentable {
         private(set) var dragging = false
 
         private static let sun = NSImage(systemSymbolName: "sun.max.fill", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
 
         override var isFlipped: Bool { true }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -94,7 +96,7 @@ struct SliderView: NSViewRepresentable {
         override func draw(_ dirtyRect: NSRect) {
             let track = bounds
             guard track.width > 1, track.height > 1 else { return }
-            let radius = min(track.width / 2, 9)
+            let radius = track.width / 2
             let clip = NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius)
             NSColor(white: 1, alpha: 0.10).setFill()
             clip.fill()
@@ -105,6 +107,11 @@ struct SliderView: NSViewRepresentable {
             let height = track.height * min(max(level, 0), 1)
             (enabled ? fill : NSColor(white: 1, alpha: 0.2)).setFill()
             NSRect(x: track.minX, y: track.maxY - height, width: track.width, height: height).fill()
+            for i in 1...4 {
+                let y = track.height * CGFloat(i) / 5
+                NSColor(white: y > track.height - height ? 0 : 1, alpha: 0.32).setFill()
+                NSRect(x: track.minX, y: y, width: 4, height: 1).fill()
+            }
             NSGraphicsContext.restoreGraphicsState()
 
             // Sun at the foot of the bar, dark over the fill so it stays legible.
@@ -114,7 +121,7 @@ struct SliderView: NSViewRepresentable {
                                   width: size.width, height: size.height)
                 let tinted = NSImage(size: size, flipped: false) { r in
                     sun.draw(in: r)
-                    NSColor(white: 0, alpha: 0.55).set()
+                    NSColor(white: height > size.height + 6 ? 0 : 1, alpha: 0.85).set()
                     r.fill(using: .sourceAtop)
                     return true
                 }
