@@ -12,7 +12,8 @@ final class StatsModel: ObservableObject {
     private let memoryReader = MemoryReader()
     private let batteryReader = BatteryReader()
     private var timer: Timer?
-    private var tick = 0
+    private var healthChecked = Date.distantPast
+    private var healthBusy = false
     private var wantsMemory = false
     private var wantsBattery = false
     private var processBusy = false
@@ -28,9 +29,8 @@ final class StatsModel: ObservableObject {
             return
         }
         guard timer == nil else { return }
-        tick = 0
-        refresh()
-        let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
+        sample()
+        let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.sample() }
         t.tolerance = 0.5
         RunLoop.main.add(t, forMode: .common)
         timer = t
@@ -39,17 +39,42 @@ final class StatsModel: ObservableObject {
     func stop() { configure(memory: false, battery: false) }
 
     func refresh() {
+        sample(forceHealth: true)
+    }
+
+    private func sample(forceHealth: Bool = false) {
         if wantsMemory {
             memory = memoryReader.sample()
-            // The process list forks `ps`, so it runs off the main thread and
-            // less often than the totals.
-            if tick % 3 == 0 { refreshProcesses() }
+            refreshProcesses()
         }
         if wantsBattery {
-            let sample = batteryReader.sample()
+            var sample = batteryReader.sample()
+            if sample.present {
+                sample.health = battery.health
+                if forceHealth || Date().timeIntervalSince(healthChecked) >= 600 {
+                    refreshHealth()
+                }
+            } else {
+                healthChecked = .distantPast
+            }
             if sample != battery { battery = sample }
         }
-        tick += 1
+    }
+
+    // System Information is expensive compared to the live IOKit readings.
+    private func refreshHealth() {
+        guard !healthBusy else { return }
+        healthBusy = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let health = BatteryReader.maximumCapacity()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.healthBusy = false
+                guard self.battery.present else { return }
+                self.healthChecked = Date()
+                if self.battery.health != health { self.battery.health = health }
+            }
+        }
     }
 
     private func refreshProcesses() {

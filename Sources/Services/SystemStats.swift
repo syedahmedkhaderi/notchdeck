@@ -87,8 +87,6 @@ struct BatterySample: Equatable {
     var minutesRemaining: Int?
     var health: Int?
     var cycles: Int?
-    var designCapacity: Int?
-    var maxCapacity: Int?
     var temperature: Double?
     var voltage: Double?
     var amperage: Double?
@@ -124,7 +122,11 @@ final class BatteryReader {
             s.isCharging = d[kIOPSIsChargingKey] as? Bool ?? false
             s.isCharged = d[kIOPSIsChargedKey] as? Bool ?? false
             let minutes = (s.isCharging ? d[kIOPSTimeToFullChargeKey] : d[kIOPSTimeToEmptyKey]) as? Int ?? -1
-            s.minutesRemaining = minutes > 0 ? minutes : nil
+            // Respect the system's unknown/calculating state instead of substituting
+            // a raw controller estimate, which can refer to a different power state.
+            if s.isCharging || !s.onAC, (1..<65535).contains(minutes) {
+                s.minutesRemaining = minutes
+            }
         }
 
         if let details = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any] {
@@ -146,20 +148,39 @@ final class BatteryReader {
         }
 
         s.cycles = int("CycleCount")
-        s.designCapacity = int("DesignCapacity")
-        s.maxCapacity = int("AppleRawMaxCapacity") ?? int("NominalChargeCapacity") ?? int("FullChargeCapacity")
-        if let max = s.maxCapacity, let design = s.designCapacity, design > 0 {
-            s.health = min(100, Int((Double(max) * 100 / Double(design)).rounded()))
-        }
-        if s.minutesRemaining == nil {
-            let minutes = int("TimeRemaining") ?? int("AvgTimeToEmpty") ?? -1
-            s.minutesRemaining = minutes > 0 ? minutes : nil
-        }
         s.voltage = int("Voltage").map { Double($0) / 1000 }
         s.amperage = (int("InstantAmperage") ?? int("Amperage")).map { Double($0) / 1000 }
         s.temperature = int("Temperature").map { Double($0) / 100 }
         if s.temperature == nil { s.temperature = BatteryReader.packTemperature() }
         return s
+    }
+
+    // The current full-charge estimate fluctuates with operating conditions.
+    // Read the same maximum-capacity value System Information displays instead.
+    static func maximumCapacity() -> Int? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+        process.arguments = ["SPPowerDataType", "-json", "-timeout", "10"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return nil }
+        return maximumCapacity(from: data)
+    }
+
+    static func maximumCapacity(from data: Data) -> Int? {
+        guard let report = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let sources = report["SPPowerDataType"] as? [[String: Any]] else { return nil }
+        for source in sources {
+            guard let health = source["sppower_battery_health_info"] as? [String: Any],
+                  let raw = health["sppower_battery_health_maximum_capacity"] else { continue }
+            let text = String(describing: raw).trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "%")))
+            if let value = Int(text), (0...100).contains(value) { return value }
+        }
+        return nil
     }
 
     /// The battery node itself has no thermometer on Apple Silicon; the pack

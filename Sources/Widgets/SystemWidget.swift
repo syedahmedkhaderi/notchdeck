@@ -42,8 +42,9 @@ struct SystemWidget: View {
                 .minimumScaleFactor(0.8)
 
             VStack(spacing: 2) {
-                keyValue("Time", "clock", battery.minutesRemaining.map(StatsModel.durationString) ?? "–")
+                keyValue(battery.isCharging ? "To full" : "Left", "clock", battery.minutesRemaining.map(StatsModel.durationString) ?? "–")
                 keyValue("Health", "heart.fill", battery.health.map { "\($0)%" } ?? "–")
+                    .help("Maximum capacity reported by macOS")
                 keyValue("Cycles", "arrow.triangle.2.circlepath", battery.cycles.map(String.init) ?? "–")
                 keyValue("Temp", "thermometer.medium", battery.temperature.map { String(format: "%.1f°", $0) } ?? "–")
                 keyValue("Power", "bolt.fill", battery.power.map { String(format: "%.1f W", $0) } ?? "–")
