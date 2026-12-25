@@ -73,9 +73,9 @@ struct NowPlayingWidget: View {
     private var trackText: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: now.source == .spotify ? "waveform" : "play.rectangle.fill")
+                Image(systemName: now.source.isSystem || now.source == .spotify ? "waveform" : "play.rectangle.fill")
                     .font(.system(size: 8, weight: .semibold))
-                Text(now.sourceName.uppercased())
+                Text(now.hasTrack ? now.sourceName.uppercased() : "NOW PLAYING")
                     .font(.system(size: 8.5, weight: .semibold))
                     .tracking(0.5)
                 if now.isPlaying {
@@ -166,7 +166,7 @@ private struct ScrubberView: View {
                 }
             }
             .frame(height: 4)
-            Text(Self.time(now.duration))
+            Text(now.duration > 0 ? Self.time(now.duration) : "–:––")
                 .frame(width: 30, alignment: .trailing)
         }
         .font(.system(size: 9.5, weight: .medium, design: .rounded))

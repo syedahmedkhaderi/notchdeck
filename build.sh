@@ -25,6 +25,7 @@ xcrun swiftc \
 
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cat "$ROOT/Sources/Services/MediaRemote.swift" "$ROOT/Resources/Playback.swift" > "$APP/Contents/Resources/Playback.swift"
 
 # Sign with a stable identity when one is available: privacy permissions are tied
 # to it, so they survive rebuilds (ad-hoc signatures do not).

@@ -2,12 +2,19 @@ import AppKit
 import Combine
 import Foundation
 
-enum MediaSource {
+enum MediaSource: Equatable {
+    case system(String, Int32)
+
+    var isSystem: Bool {
+        if case .system = self { return true }
+        return false
+    }
     case youtubeMusic
     case spotify
 
     var name: String {
         switch self {
+        case .system(let name, _): return name
         case .youtubeMusic: return "YouTube Music"
         case .spotify: return "Spotify"
         }
@@ -19,6 +26,7 @@ struct NowPlaying {
     var artist = ""
     var album = ""
     var isPlaying = false
+    var playbackRate: Double = 1
     var position: Double = 0
     var duration: Double = 0
     var artwork: NSImage?
@@ -40,18 +48,17 @@ struct NowPlaying {
     }
 }
 
-/// Drives the panel's player.
-///
-/// YouTube Music is the default and the one that is exercised hardest: it is
-/// read and controlled through its accessibility tree, because the system
-/// now-playing service no longer hands out metadata on this macOS version.
-/// Spotify is supported in parallel through AppleScript when it is installed and
-/// running, so whichever of the two is actually playing wins.
+/// Follow macOS Now Playing while it has a session. Fall back to direct
+/// player reads when no system metadata is available.
 final class MediaService: ObservableObject {
     @Published private(set) var now = NowPlaying()
     @Published private(set) var launching = false
     @Published private(set) var needsPermission = false
 
+    private let system = SystemPlayback()
+    private var waitingUntil = Date.distantPast
+    private var lastSystemSample = Date.distantPast
+    private var followingSystem: Bool { Date().timeIntervalSince(lastSystemSample) < 3 }
     private var timer: Timer?
     /// After a command (or while the player is still attaching) the player is
     /// polled faster so the new state lands quickly.
@@ -90,6 +97,29 @@ final class MediaService: ObservableObject {
         guard !active else { return }
         active = true
         YouTubeMusicAX.shared.wake()
+        waitingUntil = Date().addingTimeInterval(1.2)
+        system.start { [weak self] track in
+            guard let self, self.active else { return }
+            let first = self.waitingUntil != .distantPast
+            self.waitingUntil = .distantPast
+            guard var track else {
+                if first || self.followingSystem {
+                    self.lastSystemSample = .distantPast
+                    self.refresh()
+                }
+                return
+            }
+            self.lastSystemSample = Date()
+            if self.needsPermission { self.needsPermission = false }
+            self.artworkKey = ""
+            self.expectedPlaying = nil
+            self.expectedLiked = nil
+            self.skippingFrom = nil
+            if let image = track.artwork {
+                track.tint = image === self.now.artwork ? self.now.tint : Self.dominantColor(of: image)
+            }
+            self.publish(track)
+        }
         fastUntil = Date().addingTimeInterval(3)
         // Spotify announces every change itself, so it never has to be polled fast.
         spotifyObserver = DistributedNotificationCenter.default().addObserver(
@@ -100,6 +130,12 @@ final class MediaService: ObservableObject {
 
     func stop() {
         active = false
+        system.stop()
+        if now.source.isSystem {
+            now = NowPlaying()
+            rate = 0
+        }
+        lastSystemSample = .distantPast
         timer?.invalidate()
         timer = nil
         if let spotifyObserver { DistributedNotificationCenter.default().removeObserver(spotifyObserver) }
@@ -124,6 +160,7 @@ final class MediaService: ObservableObject {
     // MARK: Polling
 
     func refresh() {
+        guard active, Date() >= waitingUntil, !followingSystem else { return }
         guard !busy else {
             refreshPending = true
             return
@@ -134,7 +171,7 @@ final class MediaService: ObservableObject {
             let snapshot = self.probe()
             DispatchQueue.main.async {
                 self.busy = false
-                self.apply(snapshot)
+                if self.active, !self.followingSystem { self.apply(snapshot) }
                 if self.refreshPending {
                     self.refreshPending = false
                     self.refresh()
@@ -167,7 +204,7 @@ final class MediaService: ObservableObject {
 
         // Chrome drops its tree for a moment when it rebuilds the page. One
         // empty read while the app is still up is not "nothing playing".
-        if probe.youtube == nil, probe.spotify == nil, probe.youtubeRunning, now.hasTrack,
+        if !now.source.isSystem, probe.youtube == nil, probe.spotify == nil, probe.youtubeRunning, now.hasTrack,
            Date().timeIntervalSince(lastGoodRead) < 4 {
             return
         }
@@ -201,17 +238,21 @@ final class MediaService: ObservableObject {
             expectedLiked = nil
         }
 
+        resolveArtwork(&track, spotify: track.source == .spotify ? probe.spotify : nil)
+        publish(track)
+    }
+
+    private func publish(_ track: NowPlaying) {
         // A seek done in the player itself moves the playhead without changing
         // anything else, so drift is a reason to publish too.
         let drifted = track.hasTrack && abs(track.position - livePosition()) > 1.5
         if track.hasTrack {
             sampledAt = Date()
             elapsedAtSample = track.position
-            rate = track.isPlaying ? 1 : 0
+            rate = track.isPlaying ? track.playbackRate : 0
         } else {
             rate = 0
         }
-        resolveArtwork(&track, spotify: track.source == .spotify ? probe.spotify : nil)
         if drifted || !track.sameDisplay(as: now) { now = track }
     }
 
@@ -306,7 +347,7 @@ final class MediaService: ObservableObject {
     func livePosition() -> Double {
         guard now.hasTrack else { return 0 }
         let extra = rate > 0 ? Date().timeIntervalSince(sampledAt) * rate : 0
-        return min(elapsedAtSample + extra, max(now.duration, 0))
+        return now.duration > 0 ? min(elapsedAtSample + extra, now.duration) : elapsedAtSample + extra
     }
 
     // MARK: Controls
@@ -321,6 +362,9 @@ final class MediaService: ObservableObject {
         }
         let wasPlaying = now.isPlaying
         switch now.source {
+        case .system:
+            MediaRemote.shared.send(wasPlaying ? .pause : .play)
+            return
         case .spotify:
             queue.async { SpotifyController.shared.send(wasPlaying ? "pause" : "play") }
         case .youtubeMusic:
@@ -344,6 +388,9 @@ final class MediaService: ObservableObject {
     private func skip(_ control: YouTubeMusicAX.Control) {
         guard acceptCommand(), now.hasTrack else { return }
         switch now.source {
+        case .system:
+            MediaRemote.shared.send(control == .next ? .nextTrack : .previousTrack)
+            return
         case .spotify:
             queue.async {
                 if control == .next { SpotifyController.shared.next() } else { SpotifyController.shared.previous() }
@@ -375,6 +422,10 @@ final class MediaService: ObservableObject {
 
     /// Brings the playing app to the front.
     func openPlayer() {
+        if case .system(_, let pid) = now.source {
+            if pid > 0 { NSRunningApplication(processIdentifier: pid)?.activate() }
+            return
+        }
         if now.source == .spotify, now.hasTrack,
            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: SpotifyController.bundleID) {
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }

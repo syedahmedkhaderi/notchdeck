@@ -15,7 +15,7 @@ final class MediaRemote {
 
     static let shared = MediaRemote()
 
-    private typealias GetInfoFn = @convention(c) (DispatchQueue, @escaping ([String: Any]) -> Void) -> Void
+    private typealias GetInfoFn = @convention(c) (DispatchQueue, @escaping (NSDictionary?) -> Void) -> Void
     private typealias SendFn = @convention(c) (Int32, AnyObject?) -> Void
     private typealias GetPIDFn = @convention(c) (DispatchQueue, @escaping (Int32) -> Void) -> Void
     private typealias IsPlayingFn = @convention(c) (DispatchQueue, @escaping (Bool) -> Void) -> Void
@@ -49,7 +49,7 @@ final class MediaRemote {
         let semaphore = DispatchSemaphore(value: 0)
         var result: [String: Any]?
         getInfo(DispatchQueue.global(qos: .userInitiated)) { info in
-            result = info
+            result = info as? [String: Any]
             semaphore.signal()
         }
         _ = semaphore.wait(timeout: .now() + timeout)
