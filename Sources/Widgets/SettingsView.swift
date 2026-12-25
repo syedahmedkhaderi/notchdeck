@@ -7,7 +7,7 @@ struct SettingsView: View {
     @ObservedObject var order: WidgetOrder
     @ObservedObject var prefs: Preferences
     @ObservedObject private var updater = AppUpdater.shared
-    var onDone: () -> Void
+    var onSetup: () -> Void
     @Environment(\.deckAccent) private var accent
 
     var body: some View {
@@ -20,7 +20,7 @@ struct SettingsView: View {
                 .frame(width: 212, alignment: .leading)
                 .padding(.horizontal, 18)
             Rectangle().fill(Theme.divider).frame(width: 1).padding(.vertical, 4)
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 6) {
                 sectionLabel("NotchDeck " + updater.version)
                 Button(action: updater.perform) {
                     Label(updater.status, systemImage: "arrow.down.circle.fill")
@@ -35,7 +35,15 @@ struct SettingsView: View {
                 Text(updater.detail)
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(2)
+                    .help(updater.detail)
+                Button(action: onSetup) {
+                    Label("Login & Permissions", systemImage: "switch.2")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 23)
+                        .background(Theme.fillStrong, in: RoundedRectangle(cornerRadius: 7))
+                }
+                .buttonStyle(.plain)
                 Link("GitHub Releases ↗", destination: URL(string: ReleaseInstaller.releases)!)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(accent)

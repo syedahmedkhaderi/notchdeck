@@ -7,7 +7,9 @@ final class PanelHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private var setupWindow: NSWindow?
+    private let setupKey = "didCompleteSetup"
     private var panel: NotchPanel!
     private var trigger: NSPanel?
     private var geometry: NotchGeometry!
@@ -36,7 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         guard let screen = Self.notchScreen() else { return }
         buildWindow(for: screen)
-        calendar.start()
+        if !previewMode && !UserDefaults.standard.bool(forKey: setupKey) {
+            showSetup()
+        }
 
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -67,6 +71,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         camera.stopAll()
     }
 
+    private func showSetup() {
+        if !previewMode { collapse() }
+        if setupWindow == nil {
+            let view = SetupView(calendar: calendar, camera: camera) { [weak self] in
+                self?.setupWindow?.close()
+            }
+            let host = NSHostingController(rootView: view)
+            let window = NSWindow(contentViewController: host)
+            window.styleMask = [.titled, .closable, .fullSizeContentView]
+            window.title = "NotchDeck Setup"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.isMovableByWindowBackground = true
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.setContentSize(host.view.fittingSize)
+            window.center()
+            setupWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        setupWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === setupWindow else { return }
+        UserDefaults.standard.set(true, forKey: setupKey)
+        setupWindow = nil
+    }
+
     // MARK: Window
 
     /// The built-in display with the camera housing, even when an external
@@ -85,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             media: media,
             brightness: brightness,
             order: order,
+            onSetup: { [weak self] in self?.showSetup() },
             onRefresh: { [weak self] in self?.refresh() },
             onQuit: { NSApp.terminate(nil) },
             onArrange: { [weak self] in self?.toggleArrange() }

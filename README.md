@@ -10,6 +10,14 @@ Quit the old app, unzip and move NotchDeck.app into a writable Applications fold
 
 Versions before 1.1.0 need this manual installation once. From 1.1.0 onward, open the sliders icon in the panel. Settings checks the latest stable GitHub Release when opened, at most once every five minutes unless you click to check again. When available, click **Update & Restart**. Only published releases are installed. The updater verifies the signed manifest, archive digest, app identity, code signature and build number before replacing the app. No GitHub account is needed.
 
+### First launch
+
+On the first launch of 1.2.0 or later, choose whether to start at login and which widgets can request access. All options are optional. Click Done or close the window to skip. Return through **Settings → Login & Permissions** at any time.
+
+- Start at Login uses macOS Login Items. If approval is pending, click Review.
+- Calendar uses full calendar access to display today’s events. Mirror uses camera access only when opened.
+- Accessibility supports the YouTube Music fallback. macOS may separately request Automation when Spotify is used.
+
 ![Deck](docs/deck.png)
 ![Settings](docs/settings.png)
 
@@ -22,7 +30,7 @@ Versions before 1.1.0 need this manual installation once. From 1.1.0 onward, ope
 
     ./build.sh && open build/NotchDeck.app
 
-Needs macOS 14+ on Apple Silicon. On first use, grant Accessibility (music), Calendar and Camera access.
+Needs macOS 14+ on Apple Silicon.
 
 ## Prayer
 

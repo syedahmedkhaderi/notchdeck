@@ -20,8 +20,10 @@ final class CalendarService: ObservableObject {
     private let store = EKEventStore()
     private var timer: Timer?
 
-    func start() {
-        requestAccess()
+    func syncPermission() {
+        let allowed = EKEventStore.authorizationStatus(for: .event) == .fullAccess
+        if authorized != allowed { authorized = allowed }
+        if !allowed && !today.isEmpty { today = [] }
     }
 
     /// The timer only runs while the panel is on screen.
@@ -32,7 +34,6 @@ final class CalendarService: ObservableObject {
             return
         }
         // Access may have been granted in System Settings since launch.
-        if !authorized, EKEventStore.authorizationStatus(for: .event) == .fullAccess { authorized = true }
         reload()
         guard timer == nil else { return }
         let t = Timer(timeInterval: 60, repeats: true) { [weak self] _ in self?.reload() }
@@ -52,14 +53,14 @@ final class CalendarService: ObservableObject {
         NSWorkspace.shared.open(url)
     }
 
-    private func requestAccess() {
+    func requestAccess() {
         let status = EKEventStore.authorizationStatus(for: .event)
         if status == .fullAccess {
             authorized = true
             reload()
             return
         }
-        guard status == .notDetermined else { return }
+        guard status == .notDetermined else { openPrivacySettings(); return }
         store.requestFullAccessToEvents { [weak self] granted, _ in
             DispatchQueue.main.async {
                 self?.authorized = granted
@@ -69,6 +70,7 @@ final class CalendarService: ObservableObject {
     }
 
     func reload() {
+        syncPermission()
         guard authorized else { return }
         let cal = Calendar.current
         let start = cal.startOfDay(for: Date())

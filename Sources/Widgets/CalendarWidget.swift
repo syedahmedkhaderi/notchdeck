@@ -69,7 +69,7 @@ struct CalendarWidget: View {
                 }
             }
         } else {
-            Button(action: calendar.openPrivacySettings) {
+            Button(action: calendar.requestAccess) {
                 HStack(spacing: 4) {
                     Text("Allow calendar access")
                     Image(systemName: "arrow.up.right").font(.system(size: 8, weight: .bold))

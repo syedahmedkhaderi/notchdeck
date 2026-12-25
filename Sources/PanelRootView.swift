@@ -11,6 +11,7 @@ struct PanelRootView: View {
     let media: MediaService
     let brightness: BrightnessService
     let order: WidgetOrder
+    var onSetup: () -> Void
     var onRefresh: () -> Void
     var onQuit: () -> Void
     var onArrange: () -> Void
@@ -54,7 +55,7 @@ struct PanelRootView: View {
                 onQuit: onQuit
             )
             if state.arranging {
-                SettingsView(order: order, prefs: prefs, onDone: onArrange)
+                SettingsView(order: order, prefs: prefs, onSetup: onSetup)
             } else {
                 HomeTab(
                     stats: stats,
